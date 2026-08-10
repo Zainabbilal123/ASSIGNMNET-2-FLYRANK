@@ -90,6 +90,77 @@ app.post("/tasks",(req,res) => {
     };
     res.status(201).json(formattedTask);
 })
+app.put("/tasks/:id",( req,res) => {
+    const id = parseInt(req.params.id);
+
+    const { title, done } = req.body;
+
+    // Check if task exists
+    const task = db.prepare(`
+        SELECT * FROM tasks
+        WHERE id = ?
+    `).get(id);
+
+    if (!task) {
+        return res.status(404).json({
+            error: "Task not found"
+        });
+    }
+
+    // Validate title
+    if (!title || title.trim() === "") {
+        return res.status(400)
+        error: "title is required"
+    }
+
+
+// Update task in database
+db.prepare(`
+    UPDATE tasks
+    SET title = ?, done = ?
+    WHERE id = ?
+`).run(title.trim(), done ? 1 : 0, id);
+
+// Get updated task
+const updatedTask = db.prepare(`
+    SELECT * FROM tasks
+    WHERE id = ?
+`).get(id);
+const formattedTask = {
+    id: updatedTask.id,
+    title: updatedTask.title,
+    done: Boolean(updatedTask.done)
+};
+
+res.status(200).json(formattedTask);
+});
+// DELETE A TASK 
+app.delete("/tasks/:id", (req,res) => {
+
+    const id = parseInt(req.params.id);
+
+    // Check if task exists
+    const task = db.prepare(`
+        SELECT * FROM tasks
+        WHERE id = ?
+    `).get(id);
+
+    if (!task) {
+        return res.status(404).json({
+            error: "Task not found"
+        });
+    }
+
+    // Delete task from database
+    db.prepare(`
+        DELETE FROM tasks
+        WHERE id = ?
+        `).run(id);
+
+    res.status(200).json({
+        message: "Task deleted successfully"
+    });
+})
 app.listen(port, () => {
     console.log(`Server running on port ${port}`);
 });
