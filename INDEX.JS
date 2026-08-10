@@ -1,0 +1,67 @@
+const express = require('express')
+const database = require("better-sqlite3")
+const app = express();
+const port = 3000
+
+app.use(express.json())
+// connect SQLITE database
+const db = new database("task.db")
+// create task table
+db.prepare(`
+    CREATE TABLE IF NOT EXISTS tasks (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        done INTEGER NOT NULL DEFAULT 0
+    )
+`).run();
+// insert example task only if the array is empty
+const taskcount = db.prepare("SELECT COUNT(*) AS count FROM tasks").get();
+if (taskcount.count === 0) {
+    insertTask = db.prepare(`
+        INSERT INTO tasks (title, done)
+        VALUES (?, ?)
+    `);
+    insertTask.run("Study Node.js", 0);
+    insertTask.run("Complete assignment", 1);
+    insertTask.run("Watch backend lecture", 0);
+
+    console.log("3 example tasks inserted.");
+}
+// get all task
+app.get("/tasks",(req,res)=>{
+    const tasks = db.prepare("select * from tasks").all()
+    const formattedTasks = tasks.map(task => ({
+        id: task.id,
+        title: task.title,
+        done: Boolean(task.done)
+    }));
+
+    res.status(200).json(formattedTasks);
+})
+// get task by ID
+app.get("/tasks/:id", (req, res) => {
+
+    const id = parseInt(req.params.id);
+
+    const task = db.prepare(`
+        SELECT * FROM tasks
+        WHERE id = ?
+    `).get(id);
+
+    if (!task) {
+        return res.status(404).json({
+            error: "Task not found"
+        });
+    }
+
+    const formattedTask = {
+        id: task.id,
+        title: task.title,
+        done: Boolean(task.done)
+    };
+
+    res.status(200).json(formattedTask);
+});
+app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
+});
