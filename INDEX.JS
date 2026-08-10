@@ -62,6 +62,34 @@ app.get("/tasks/:id", (req, res) => {
 
     res.status(200).json(formattedTask);
 });
+// post create new task
+app.post("/tasks",(req,res) => {
+    const {title} = req.body;
+    // check id title is provided
+    if (!title || title.trim() === "") {
+        return res.status(400).json({
+            error: "title is required"
+        });
+    }
+    // Insert task into database
+    const result = db.prepare(`
+        INSERT INTO tasks (title, done)
+        VALUES (?, ?)
+    `).run(title.trim(), 0);
+
+    // Get the newly created task
+    const newTask = db.prepare(`
+        SELECT * FROM tasks
+        WHERE id = ?
+    `).get(result.lastInsertRowid);
+
+    const formattedTask = {
+        id: newTask.id,
+        title: newTask.title,
+        done: Boolean(newTask.done)
+    };
+    res.status(201).json(formattedTask);
+})
 app.listen(port, () => {
     console.log(`Server running on port ${port}`);
 });
